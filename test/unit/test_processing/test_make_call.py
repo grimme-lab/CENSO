@@ -1,3 +1,5 @@
+"""Tests for GenericProc._make_call."""
+
 import threading
 
 import pytest
