@@ -7,6 +7,7 @@ from abc import abstractmethod
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 from typing import final
 from dask.distributed import Variable, Lock
@@ -166,14 +167,19 @@ class GenericProc:
         """
         try:
             # call external program and write output into outputfile
-            with open(outputpath, "w", newline=None) as outputfile:
+            # stderr goes to a file: a PIPE nobody reads while polling fills up and blocks the program,
+            # and a child (e.g. an MPI rank) still holding it would block communicate() forever
+            with (
+                open(outputpath, "w", newline=None) as outputfile,
+                tempfile.TemporaryFile() as errfile,
+            ):
                 logger.debug(f"{f'worker{os.getpid()}:':{WARNLEN}}Running {call}...")
 
                 # create subprocess for external program
                 sub = subprocess.Popen(
                     call,
                     shell=False,
-                    stderr=subprocess.PIPE,
+                    stderr=errfile,
                     cwd=jobdir,
                     stdout=outputfile,
                     env=env or ENVIRON,
@@ -195,9 +201,9 @@ class GenericProc:
                     time.sleep(0.1)
 
                 # wait for process to finish
-                _, stderr = sub.communicate()
-                errors = stderr.decode(errors="replace")
-                returncode = sub.returncode
+                returncode = sub.wait()
+                errfile.seek(0)
+                errors = errfile.read().decode(errors="replace")
                 if returncode != 0:
                     logger.info(
                         f"{f'worker{os.getpid()}:':{WARNLEN}} Returncode: {returncode} Errors:\n{errors}"
