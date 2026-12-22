@@ -51,7 +51,8 @@ class GeometryData:
         for line in xyz:
             spl = [s.strip() for s in line.split()]
             element = spl[0].capitalize()
-            self.xyz.append(Atom(element=element, xyz=[float(i) for i in spl[1:]]))
+            # only x y z, extended xyz can add more columns (e.g. forces)
+            self.xyz.append(Atom(element=element, xyz=[float(i) for i in spl[1:4]]))
 
         # Count atoms
         self.nat: int = len(self.xyz)
