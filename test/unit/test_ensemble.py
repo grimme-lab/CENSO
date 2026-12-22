@@ -142,3 +142,22 @@ class TestEnsembleDataReadOutput:
 
         conf2 = next(c for c in ensemble.conformers if c.name == "CONF2")
         assert conf2.energy == pytest.approx(-344.72393564073)
+
+
+class TestEnsembleDataReadInput:
+    """Tests for EnsembleData.read_input method"""
+
+    def test_read_input_extxyz(self, fixtures_path: Path):
+        """Read a CREST >= 3.1 ensemble in extended xyz format (with forces)"""
+        ensemble = EnsembleData()
+        ensemble.read_input((fixtures_path / "crest_conformers_extxyz.xyz").as_posix())
+
+        assert [conf.name for conf in ensemble.conformers] == [
+            f"CONF{i}" for i in range(1, 6)
+        ]
+        assert all(conf.geom.nat == 12 for conf in ensemble.conformers)
+        assert ensemble.conformers[0].geom.xyz[0].xyz == pytest.approx(
+            [-1.5368216275, -0.5602167683, -0.1288831791]
+        )
+        assert ensemble.conformers[0].xtb_energy == pytest.approx(-1.6657347377)
+        assert ensemble.conformers[4].xtb_energy < 0.0

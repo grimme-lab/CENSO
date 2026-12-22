@@ -238,7 +238,8 @@ class EnsembleData:
         )
 
         # assuming consecutive xyz-file format
-        # (every conf geometry is separated by a line with split length of 4 followed by a line of split length 1)
+        # (every conf geometry is separated by a line with split length of at least 4 followed by a line of split length 1;
+        # extended xyz, the default of CREST >= 3.1, adds columns such as forces after x y z)
         #
         # 14                               <-- split_index refers to this line (this is line 0 for the first conf)
         # CONF12 -22.521386
@@ -247,7 +248,7 @@ class EnsembleData:
         split_indices = [
             i
             for i in range(len(lines))
-            if i == 0 or (len(lines[i].split()) == 1 and len(lines[i - 1].split()) == 4)
+            if i == 0 or (len(lines[i].split()) == 1 and len(lines[i - 1].split()) >= 4)
         ]
 
         conformers = []
@@ -278,7 +279,13 @@ class EnsembleData:
 
             # get precalculated energies if possible
             # precalculated energy set to 0.0 if it cannot be found
-            conformers[i].xtb_energy = check_for_float(lines[split_index + 1]) or 0.0
+            # extended xyz stores it as energy=<value>
+            energy = re.search(r"\benergy=(\S+)", lines[split_index + 1])
+            conformers[i].xtb_energy = (
+                float(energy.group(1))
+                if energy
+                else check_for_float(lines[split_index + 1]) or 0.0
+            )
 
         return conformers
 
